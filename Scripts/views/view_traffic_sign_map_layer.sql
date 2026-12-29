@@ -80,8 +80,9 @@ SELECT
     s.traffic_sign_type_2020_id,
     tst2020.selite::text AS traffic_sign_type_2020_label_fi,
     NULL::text AS traffic_sign_type_2020_label_sv,
-    -- Sign number parsed from the label (e.g. 'A1.1. Mutka' -> 'A1.1'), '0' when missing
-    COALESCE(upper(rtrim(split_part(split_part(split_part(tst2020.selite, ' ', 1), '–', 1), '-', 1), '.')), '0') AS traffic_sign_type_2020_code,
+    -- Sign number parsed from the label (e.g. 'A1.1. Mutka' -> 'A1.1').
+    -- '0' when the label is missing or does not start with a sign number (e.g. 'ei tiedossa').
+    CASE WHEN tc.code ~ '^[A-Z]?[0-9]+' THEN tc.code ELSE '0' END AS traffic_sign_type_2020_code,
     s.sign_text,
     s.sign_value,
     s.structure_id,
@@ -178,4 +179,7 @@ FROM src s
     LEFT JOIN kohteet.koodisto_varuste_tila st ON st.id = s.status_id
     LEFT JOIN kohteet.koodisto_varuste_kunto cd ON cd.id = s.condition_id
     LEFT JOIN kohteet.liikennemerkkityyppi tst ON tst.id = s.traffic_sign_type_id
-    LEFT JOIN kohteet.liikennemerkkityyppi2020 tst2020 ON tst2020.id = s.traffic_sign_type_2020_id;
+    LEFT JOIN kohteet.liikennemerkkityyppi2020 tst2020 ON tst2020.id = s.traffic_sign_type_2020_id
+    LEFT JOIN LATERAL (
+        SELECT upper(rtrim(split_part(split_part(split_part(tst2020.selite, ' ', 1), '–', 1), '-', 1), '.')) AS code
+    ) tc ON true;
